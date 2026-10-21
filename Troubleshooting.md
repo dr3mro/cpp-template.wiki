@@ -6,6 +6,52 @@ configure again. Old build folders cause many odd errors.
 
 ## Setup and configure
 
+**`running scripts is disabled on this system` (Windows)**
+PowerShell blocked the downloaded script. Allow signed local scripts once per
+user (no administrator needed), or bypass the policy for a single run:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+# ...or:
+powershell -ExecutionPolicy Bypass -File .\scripts\new-project.ps1 bank_app
+```
+
+Then open a new terminal. If the template came from a GitHub zip download,
+`RemoteSigned` still blocks it because the file carries the "downloaded from
+the internet" mark; run `Unblock-File .\scripts\new-project.ps1` once.
+
+**`A positional parameter cannot be found that accepts argument '--std'`**
+An older copy of `new-project.ps1` only knew the PowerShell names. The script
+now accepts both `--std 20` and `-Std 20` (likewise `--lib`, `--no-git`,
+`--github-user`), so update the template or use `-Std 20` for that copy.
+
+**`No Visual Studio compiler: the Visual Studio tools ... are only set up
+inside a developer shell`**
+CMake was run from a plain PowerShell window. This is deliberate: outside a
+developer shell it would pick whichever `clang++` or `g++` is on `PATH`, and
+that compiler cannot use the Visual Studio standard library. Pick one:
+
+- open the checked-in `<name>.sln` in Visual Studio (no CMake);
+- use `cmake --preset vs2022` or `cmake --preset vs2026`, which find MSVC
+  themselves;
+- or start a developer shell for your architecture and configure there:
+
+  ```powershell
+  & "<VS path>\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64   # x64
+  & "<VS path>\Common7\Tools\Launch-VsDevShell.ps1" -Arch arm64 -HostArch arm64   # ARM64
+  ```
+
+  Find `<VS path>` with
+  `vswhere -latest -property installationPath` (under
+  `%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\`).
+
+**`STL1000: Unexpected compiler version, expected Clang 20 or newer`**
+You are building with LLVM's clang (or clang-cl) against a newer Visual
+Studio standard library than that LLVM supports. Update LLVM
+(`winget upgrade LLVM.LLVM`) or build with `cl` (a developer shell, or a
+`vs2022`/`vs2026` preset). If you meant to use clang, you can also pass a
+newer `-DCMAKE_CXX_COMPILER=clang-cl`.
+
 **`Toolchain file not found: /scripts/buildsystems/vcpkg.cmake`**
 `VCPKG_ROOT` is empty in this terminal (that's why the path starts with
 `/scripts`). Run `echo $VCPKG_ROOT`. If it prints nothing, add the `export`
@@ -67,6 +113,12 @@ The compiler is fixed when a build folder is first configured. Use
 
 ## Building
 
+**I ran CMake in the template folder by mistake**
+Harmless: everything went to that folder's git-ignored `build/`, and no
+project was generated. Remove it with
+`cmake --build --preset release --target distclean`, or just delete `build/`.
+Then `cd` into the new project folder and configure there.
+
 **A warning breaks the build under `ci`, but not under `debug`**
 That's by design: `ci` turns warnings into errors, as CI does. Fix the
 warning; [Writing code](Writing-Code#rules-that-keep-the-project-healthy)
@@ -93,10 +145,27 @@ group of the `.vcxproj`). A `.vs/` folder and a `<name>.vcxproj.user` file
 in the root are normal and git-ignored.
 
 **Visual Studio doesn't see the file I just added**
-Reload the solution (right-click the solution → **Reload Project**). If
-Visual Studio replaced the wildcards in the `.vcxproj` with explicit file
-entries, revert that change in the `.vcxproj`: the wildcards are what pick up
-new files.
+Reload the solution (right-click the solution → **Reload Project**). The
+project is read-only and keeps its wildcards, so Visual Studio cannot have
+replaced them; make sure the file is under `src/` or `include/` (or is
+`main.cpp` in the root) and ends in the right extension. See
+[Visual Studio](Visual-Studio#sources-are-discovered-automatically-in-a-read-only-project).
+
+**`Wildcards and/or some other MSBuild constructs used in project item
+definitions are not supported in VC projects`**
+The `.vcxproj` has wildcard items but is not marked read-only. Add one line to
+its `Globals` property group, which is the group that holds `ProjectGuid`:
+
+```xml
+<ReadOnlyProject>true</ReadOnlyProject>
+```
+
+That is exactly what the template does (see
+[Visual Studio](Visual-Studio#sources-are-discovered-automatically-in-a-read-only-project)).
+A project generated before this fix simply lacks that line; adding it removes
+the warning while the wildcards keep discovering new files. Do not use
+`ReplaceWildcardsInProjectItems` instead: it rewrites the project into a
+hand-maintained file list.
 
 ## Running and testing
 
@@ -108,6 +177,20 @@ That's a real bug the sanitizer caught, even if the `CHECK`s passed. See
 Debug builds are unoptimised and sanitized; measure speed with `release`.
 
 ## Tools and editor
+
+**`cmake-lint` fails on Python 3.15 (`re.Scanner` / `NoneType`)**
+cmakelang 0.6.13 is old and does not run on the newest Python. Install it
+under 3.14, for example
+`pipx reinstall cmakelang --python /opt/homebrew/bin/python3.14`, then
+`pipx inject cmakelang pyyaml` (cmake-lint imports PyYAML but cmakelang does
+not declare it). `cmake-lint --version` should print 0.6.13.
+
+**`cmake [C0301] Line too long (84/80)` in Zed**
+Zed's CMake language server (neocmakelsp) has its own line limit, separate
+from `.cmake-format.yaml`. The template's `.neocmakelint.toml` sets it to 100
+columns (matching `format.line_width`) and turns on lower-case command names.
+If you still see the old 80-column warning, restart the language server
+(**editor: restart language server**) so it re-reads the file.
 
 **`clang-format ... is too old: .clang-format needs version 20+`**
 `brew install llvm` (macOS) or `pipx install clang-format` (Linux), then
