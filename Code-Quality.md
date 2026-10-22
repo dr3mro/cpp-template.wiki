@@ -17,11 +17,17 @@ of them also run in CI.
 
 ## Compiler warnings
 
-Every target compiles with `-Wall -Wextra -pedantic -Wshadow -Wconversion`
-(MSVC: `/W4 /permissive-`), set in `cmake/Warnings.cmake`. Normal builds show
-warnings and carry on; the `ci` preset (`MYAPP_WARNINGS_AS_ERRORS=ON`) fails
-on them, and so does CI. Build with `--preset ci` before pushing to avoid a
-red CI run.
+Every target compiles with `-Wall -Wextra -pedantic -Wshadow -Wconversion
+-Wsign-conversion -Wold-style-cast -Wnon-virtual-dtor -Woverloaded-virtual
+-Wcast-align -Wnull-dereference -Wdouble-promotion -Wformat=2
+-Wimplicit-fallthrough`, plus `-Wduplicated-cond -Wduplicated-branches
+-Wlogical-op -Wuseless-cast -Wmisleading-indentation` with GCC (MSVC: `/W4
+/permissive- /sdl` and the `/w14xxx` warnings that `/W4` leaves off), set in
+`cmake/Warnings.cmake`. Normal builds show warnings and carry on; the `ci`
+presets (`CMAKE_COMPILE_WARNING_AS_ERROR=ON`) fail on them, and so does CI.
+On Linux, CI builds with both GCC (`ci-gcc`) and Clang (`ci-clang`), since
+each warns about different things. Build with `--preset ci` before pushing to
+avoid a red CI run.
 
 ## Formatting: clang-format
 
@@ -92,6 +98,24 @@ clang-tidy reads `.clang-tidy`: the `bugprone-*`, `cert-*`,
 numbers, short identifiers, trailing return types, and so on). Findings are
 warnings locally; CI passes `MYAPP_TIDY_WERROR=ON` so they fail the job. clangd
 runs the same checks in the editor, so most findings show up as you type.
+
+CI uses clang-tidy 21, pinned through pipx so the checks do not change under
+you. To get exactly CI's results locally:
+
+```bash
+pipx install clang-tidy==21.1.6
+cmake --preset debug-nosan -DMYAPP_CLANG_TIDY="$HOME/.local/bin/clang-tidy"
+cmake --build --preset debug-nosan --target tidy
+```
+
+On a pull request, CI checks only the lines the pull request changes
+(`clang-tidy-diff`), so old findings elsewhere never block a change.
+
+## Markdown: markdownlint and lychee
+
+The `docs-lint` workflow checks every `.md` file: markdownlint for structure
+(rules in `.markdownlint-cli2.jsonc`) and lychee for broken links
+(`lychee.toml`). Locally: `npx markdownlint-cli2 "**/*.md"`.
 
 To silence one finding you've decided is wrong, add a comment on that line:
 

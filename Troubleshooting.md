@@ -23,7 +23,14 @@ the internet" mark; run `Unblock-File .\scripts\new-project.ps1` once.
 **`A positional parameter cannot be found that accepts argument '--std'`**
 An older copy of `new-project.ps1` only knew the PowerShell names. The script
 now accepts both `--std 20` and `-Std 20` (likewise `--lib`, `--no-git`,
-`--github-user`), so update the template or use `-Std 20` for that copy.
+`--github-user`, `--author`), so update the template or use `-Std 20` for
+that copy.
+
+**`error: cmake was not found`** (from `new-project.sh` or `new-project.ps1`)
+The generator runs in CMake, so CMake 3.25+ has to be installed: `brew install
+cmake` on macOS, your package manager on Linux, `winget install Kitware.CMake`
+on Windows. On Windows the Visual Studio component **C++ CMake tools for
+Windows** works too; `new-project.ps1` finds it without PATH changes.
 
 **`No Visual Studio compiler: the Visual Studio tools ... are only set up
 inside a developer shell`**
@@ -93,6 +100,7 @@ CMake ran without a preset, so vcpkg never installed doctest. Use
 `cmake --preset debug`, or turn tests off with `-DMYAPP_BUILD_TESTS=OFF`.
 
 **`Could not find a package configuration file provided by "<pkg>"`**
+
 - A vcpkg package: it's missing from `"dependencies"` in `vcpkg.json`, or the
   name differs (`vcpkg search <pkg>`).
 - Your own library: `CMAKE_PREFIX_PATH` doesn't point at its install folder,

@@ -52,13 +52,15 @@ reads, so you can read any one of them on its own.
 | `cmake/Warnings.cmake`                                                        | compiler warnings                                                               |
 | `cmake/Sanitizers.cmake`                                                      | ASan/UBSan, TSan, MSan and fuzzing instrumentation                              |
 | `cmake/Hardening.cmake`                                                       | security flags for release builds                                               |
+| `cmake/StdlibChecks.cmake`                                                    | the standard library's own checks (Debug too)                                   |
+| `cmake/Lto.cmake`                                                             | link-time optimisation for optimised app builds                                 |
 | `cmake/Coverage.cmake`                                                        | coverage instrumentation and the `coverage` target                              |
 | `cmake/Ccache.cmake`                                                          | compiler caching with ccache                                                    |
 | `cmake/Version.cmake`, `WriteVersion.cmake`                                   | the generated `<name>/version.hpp` (version + git hash)                         |
 | `cmake/ExportHeader.cmake`                                                    | shared-library settings and `<name>_export.h`                                   |
 | `cmake/Dependencies.cmake`                                                    | **you edit this**: third-party packages                                         |
 | `cmake/CompileCommands.cmake`                                                 | the `build/compile_commands.json` link for clangd                               |
-| `cmake/Format.cmake`, `Tidy.cmake`                                            | the `format`, `format-check` and `tidy` targets                                 |
+| `cmake/Format.cmake`, `CMakeLint.cmake`, `Tidy.cmake`                         | the `format`, `format-check`, `cmake-lint` and `tidy` targets                   |
 | `cmake/Docs.cmake`, `ArchitectureDiagram.cmake`, `CollectClassDiagrams.cmake` | the `docs` target and its diagrams                                              |
 | `cmake/Install.cmake`, `Config.cmake.in`                                      | `cmake --install`, the CMake package and CPack                                  |
 | `cmake/DistClean.cmake`                                                       | the full clean                                                                  |
@@ -176,8 +178,9 @@ with the MAJOR version, signalling an ABI break.
 
 ## The generated version header
 
-`include/myapp/version.hpp.in` is a template; CMake fills in the version (from
-`vcpkg.json`) and the short git hash, writing
+`cmake/templates/version.hpp.in` is a template; CMake fills in the version
+(from `vcpkg.json`) and `git describe --tags --always --dirty` of the build
+(`v1.2.0-3-gabc1234`, with `-dirty` for uncommitted changes), writing
 `build/<preset>/generated/include/myapp/version.hpp`. It's written twice:
 
 - **at configure time**, so clangd and clang-tidy find the header straight
