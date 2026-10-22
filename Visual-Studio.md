@@ -13,7 +13,11 @@ runs CMake. Git on the `PATH` is optional; it only fills in the commit hash
 in `version.hpp`.
 
 vcpkg is optional: when it is set up, the project uses the manifest in
-`vcpkg.json`, so dependencies you add later also work in the solution.
+`vcpkg.json`, so dependencies you add later also work in the solution. A
+project created with `--no-vcpkg` has no manifest, so the vcpkg integration
+stays out of the way even where vcpkg is installed. Its dependencies are
+built from their source by CMake, which the solution does not run, so only
+the parts that need no dependency are built there.
 
 ## Opening a developer shell
 
@@ -182,17 +186,18 @@ else is written to the root.
 Two headers are generated, and the project writes them itself before every
 compile:
 
-- `<name>/version.hpp`: the version from `vcpkg.json` (the single source of
-  truth) and `git describe` of the build (`unknown` without git or outside a
-  repository). The project fills in `cmake/templates/version.hpp.in` itself,
-  in plain MSBuild — the same substitution `cmake/WriteVersion.cmake` makes
-  for the CMake build — so CMake is never run.
+- `<name>/version.hpp`: the version from the `VERSION` file (the single
+  source of truth) and `git describe` of the build (`unknown` without git or
+  outside a repository). The project fills in
+  `cmake/templates/version.hpp.in` itself, in plain MSBuild — the same
+  substitution `cmake/WriteVersion.cmake` makes for the CMake build — so
+  CMake is never run.
 - `<name>/<name>_export.h`: the export header, in its static-build version.
   `MYAPP_STATIC_DEFINE` is defined for every configuration.
 
 Both headers are only rewritten when their content changes, so a rebuild
-does not recompile everything. If `vcpkg.json` has no `version` field, the
-build stops with a message saying so.
+does not recompile everything. If the `VERSION` file is missing or does not
+hold a version like `0.1.0`, the build stops with a message saying so.
 
 ## What is *not* in the solution
 
